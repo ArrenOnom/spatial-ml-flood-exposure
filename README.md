@@ -15,16 +15,13 @@ The workflow provides a reproducible framework for flood susceptibility modeling
 ---
 
 ## Repository Contents
-- **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** → The main Google Colab notebook containing the full workflow.  
-- **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** → Alternate copy of the notebook saved in the root folder for direct Colab use.  
-- **/data** → CSV datasets and shapefiles (hosted in Google Drive, mounted in Colab).  
-- **/scripts** → Supporting Python scripts for preprocessing and analysis.  
-- **/results** → Outputs including hazard maps, model metrics, and exposure statistics.  
+- **/GEE Script** → This Google Earth Engine script extracts empirical Sentinel-1 SAR flood inundation masks along with eight environmental predictors, exporting a cleaned tabular CSV dataset for downstream spatial ML modelling and exposure assessment.  
+- **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** → End-to-end Python pipeline for spatial machine learning model training, hyperparameter evaluation, and 5-class population exposure assessment.  
 
 ---
 
 ## How to Use
 1. Clone or download this repository:
    ```bash
-   git clone https://github.com/ArrenOnom/FloodDynamics-XAI-Nigeria.git
-2. Or open the **FloodDynamics-XAI-Nigeria.ipynb** in colab and follow the instructions
+   git clone https://github.com/ArrenOnom/spatial-ml-flood-exposure
+2. Or open the **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** in colab and follow the instructions
