@@ -1,0 +1,147 @@
+/**
+ * North-Central Nigeria Flood Predictor & Target Extraction Pipeline (Memory-Optimized)
+ * Resolution: 0.005 degree (~550m) Regular Grid Sampling
+ * Asset Path: projects/soy-involution-501718-r9/assets/NORTH_CENTRAL
+ */
+
+// 1. LOAD STUDY AREA SHAPEFILE
+var studyArea = ee.FeatureCollection('projects/soy-involution-501718-r9/assets/NORTH_CENTRAL');
+Map.centerObject(studyArea, 7);
+Map.addLayer(studyArea, {color: 'black'}, 'North-Central Boundary', false);
+
+// ------------------------------------------------------------------------
+// 2. TARGET VARIABLE: Sentinel-1 SAR Flood Mask (2016-2025 Peak Monsoon)
+// ------------------------------------------------------------------------
+var s1 = ee.ImageCollection('COPERNICUS/S1_GRD')
+  .filterBounds(studyArea)
+  .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
+  .filter(ee.Filter.eq('instrumentMode', 'IW'));
+
+// Wet Season Collection (August - October)
+var wetSeason = s1.filter(ee.Filter.calendarRange(8, 10, 'month'))
+  .filter(ee.Filter.calendarRange(2016, 2025, 'year'))
+  .select('VV')
+  .median();
+
+// Dry Season Baseline (January - March)
+var drySeason = s1.filter(ee.Filter.calendarRange(1, 3, 'month'))
+  .filter(ee.Filter.calendarRange(2016, 2025, 'year'))
+  .select('VV')
+  .median();
+
+// Inundation mask threshold (1.5 dB difference)
+var sarDiff = drySeason.subtract(wetSeason);
+var sarFloodMask = sarDiff.gt(1.5).rename('SAR_Flood_Mask');
+
+// ------------------------------------------------------------------------
+// 3. FLUVIAL PREDICTORS
+// ------------------------------------------------------------------------
+var nasadem = ee.Image('NASA/NASADEM_HGT/001');
+var elevation = nasadem.select('elevation').rename('Elevation');
+var slope = ee.Terrain.slope(elevation).rename('Slope');
+
+var merit = ee.Image('MERIT/Hydro/v1_0_1');
+var hand = merit.select('hnd').rename('HAND');
+var upa = merit.select('upa'); 
+
+// Distance to Stream (Simplified transform for zero memory impact)
+var streams = upa.gt(100);
+var distToStream = streams.fastDistanceTransform(1000)
+  .sqrt()
+  .multiply(30)
+  .rename('Dist_to_Stream');
+
+// Topographic Wetness Index (TWI)
+var slopeRad = slope.multiply(Math.PI / 180);
+var tanSlope = slopeRad.tan().where(slopeRad.tan().lte(0), 0.001);
+var twi = upa.multiply(1e6).divide(tanSlope).log().rename('TWI');
+
+// ------------------------------------------------------------------------
+// 4. PLUVIAL PREDICTORS
+// ------------------------------------------------------------------------
+var chirps = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY').filterBounds(studyArea);
+
+var monsoonBaseline = chirps.filter(ee.Filter.calendarRange(1991, 2020, 'year'))
+  .filter(ee.Filter.calendarRange(8, 10, 'month'))
+  .mean().multiply(92);
+
+var monsoonRecent = chirps.filter(ee.Filter.calendarRange(2016, 2025, 'year'))
+  .filter(ee.Filter.calendarRange(8, 10, 'month'))
+  .mean().multiply(92);
+
+var rainfallAnomaly = monsoonRecent.subtract(monsoonBaseline).rename('Rainfall_Anomaly');
+
+var maxDailyRain = chirps.filter(ee.Filter.calendarRange(2016, 2025, 'year'))
+  .filter(ee.Filter.calendarRange(8, 10, 'month'))
+  .max()
+  .rename('Max_Daily_Rain');
+
+// ------------------------------------------------------------------------
+// 5. GEOMORPHIC & SOCIOECONOMIC
+// ------------------------------------------------------------------------
+var lulc = ee.Image('ESA/WorldCover/v200/2021').select('Map').rename('LULC_Class');
+
+var pop = ee.ImageCollection('WorldPop/GP/100m/pop')
+  .filterBounds(studyArea)
+  .filter(ee.Filter.eq('year', 2020))
+  .mosaic()
+  .rename('Population_Density');
+
+var lonLat = ee.Image.pixelLonLat().rename(['longitude', 'latitude']);
+
+// ------------------------------------------------------------------------
+// 6. STACK BANDS & MAP DISPLAY
+// ------------------------------------------------------------------------
+var predictorStack = ee.Image.cat([
+  lonLat,
+  sarFloodMask,
+  elevation,
+  slope,
+  hand,
+  distToStream,
+  twi,
+  rainfallAnomaly,
+  maxDailyRain,
+  lulc,
+  pop
+]).clip(studyArea);
+
+// Map Visualizations
+Map.addLayer(elevation, {min: 30, max: 1000, palette: ['green', 'yellow', 'brown']}, '1. Elevation (NASADEM)', false);
+Map.addLayer(slope, {min: 0, max: 25, palette: ['white', 'black']}, '2. Slope (Degrees)', false);
+Map.addLayer(hand, {min: 0, max: 50, palette: ['blue', 'cyan', 'white']}, '3. HAND (MERIT)', false);
+Map.addLayer(distToStream, {min: 0, max: 20000, palette: ['red', 'orange', 'white']}, '4. Distance to Stream', false);
+Map.addLayer(twi, {min: 5, max: 25, palette: ['white', 'blue']}, '5. Topographic Wetness Index', false);
+Map.addLayer(rainfallAnomaly, {min: -50, max: 150, palette: ['brown', 'white', 'blue']}, '6. Rainfall Anomaly', false);
+Map.addLayer(maxDailyRain, {min: 20, max: 150, palette: ['white', 'blue', 'darkblue']}, '7. Max Daily Rain', false);
+Map.addLayer(lulc, {}, '8. LULC (ESA WorldCover)', false);
+Map.addLayer(pop, {min: 0, max: 500, palette: ['white', 'orange', 'red']}, '9. Population Density', false);
+Map.addLayer(sarFloodMask.selfMask(), {palette: ['red']}, '10. SAR Flood Mask (Target Y)', true);
+
+// ------------------------------------------------------------------------
+// 7. ULTRA MEMORY-SAFE SAMPLING FOR LARGE REGIONS
+// ------------------------------------------------------------------------
+// Directly sample the stack over the region using high tileScale and no geometries
+var sampledPoints = predictorStack.sample({
+  region: studyArea,
+  scale: 550,              // ~0.005 degrees
+  projection: 'EPSG:4326',
+  numPixels: 1000000,      // Pre-allocates budget for ~1M points max
+  tileScale: 16,           // Divides spatial chunking into 16x smaller processing tiles
+  geometries: false,       // Strips GeoJSON shapes (longitude/latitude bands handle coords)
+  dropNulls: true
+});
+
+// Single CSV Export Task
+Export.table.toDrive({
+  collection: sampledPoints,
+  description: 'NorthCentral_Nigeria_Flood_Dataset_005deg',
+  folder: 'GEE_Flood_Exports',
+  fileFormat: 'CSV',
+  selectors: [
+    'longitude', 'latitude', 'SAR_Flood_Mask',
+    'Elevation', 'Slope', 'HAND', 'Dist_to_Stream', 'TWI',
+    'Rainfall_Anomaly', 'Max_Daily_Rain',
+    'LULC_Class', 'Population_Density'
+  ]
+});
