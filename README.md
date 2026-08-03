@@ -15,8 +15,8 @@ The workflow provides a reproducible framework for flood susceptibility modeling
 ---
 
 ## Repository Contents
-- **FloodDynamics-XAI-Nigeria.ipynb** → The main Google Colab notebook containing the full workflow.  
-- **FloodDynamics-XAI-Nigeria.ipynb** → Alternate copy of the notebook saved in the root folder for direct Colab use.  
+- **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** → The main Google Colab notebook containing the full workflow.  
+- **Spatial_ML_Flood_Modeling_and_Exposure.ipynb** → Alternate copy of the notebook saved in the root folder for direct Colab use.  
 - **/data** → CSV datasets and shapefiles (hosted in Google Drive, mounted in Colab).  
 - **/scripts** → Supporting Python scripts for preprocessing and analysis.  
 - **/results** → Outputs including hazard maps, model metrics, and exposure statistics.  
