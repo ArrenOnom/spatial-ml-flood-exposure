@@ -1,7 +1,7 @@
 # Decadal Flood Hazard Mapping and Generation Mechanisms: A Spatially Block-Validated Machine Learning Approach across North-Central Nigeria
 
 ## Overview
-This repository hosts the research project **"Evaluating Pluvial and Fluvial Flood Dynamics in Data-Scarce Tropical Catchments: An Integrated Explainable AI (XAI) and Spaceborne SAR-Hydrodynamic Modeling Framework across North Central Nigeria"** by Joseph James Umar and Nelson Oyenbuchi Nwobi.
+This repository hosts the research project **"Decadal Flood Hazard Mapping and Generation Mechanisms: A Spatially Block-Validated Machine Learning Approach across North-Central Nigeria"** by Joseph James Umar and Nelson Onyebuchi Nwobi.
 
 The project integrates:
 - Sentinel-1 Synthetic Aperture Radar (SAR) imagery
