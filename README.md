@@ -20,7 +20,7 @@ The workflow provides a reproducible framework for flood susceptibility modeling
 
 ---
 
-## How to Use
+## How to Use the repository 
 1. Clone or download this repository:
    ```bash
    git clone https://github.com/ArrenOnom/spatial-ml-flood-exposure
